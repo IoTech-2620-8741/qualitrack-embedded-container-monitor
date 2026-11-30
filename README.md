@@ -78,8 +78,9 @@ until the container leaves CRITICAL (US74). The screen shows `ALARM ACK` meanwhi
 
 ### Screen
 
-The 0.96" OLED shows, in this order, the identifier of the container and its overall state; the temperature, humidity
-and luminosity, each with its state (`FAULT` for a sensor fault); the active action (`AUTO` when no rule acts) and the
+The 0.96" OLED shows, in this order, the identifier of the container and its overall state (shortened to `WARN` or
+`CRIT` when the identifier is too long to fit beside it); the temperature, humidity and luminosity (in lux, with no
+unit after the number), each with its state (`FAULT` for a sensor fault); the active action (`AUTO` when no rule acts) and the
 lock (`LOCKED` or `OPEN`); and the link with the Edge (`ONLINE`, `LINKING` or `OFFLINE`). When a tag is presented, it
 shows `ACCESS GRANTED` or `ACCESS DENIED` with the UID and what the lock does (`OPENING...`, `CLOSING...`, `STAYS OPEN`
 or `STAYS LOCKED`) for 3 seconds.
