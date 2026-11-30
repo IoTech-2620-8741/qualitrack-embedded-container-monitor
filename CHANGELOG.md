@@ -7,6 +7,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [1.2.2] - 2026-11-30
+
 Fixes of the screen only: the readings, the actions, the lock and the Edge API are the same as in 1.2.1.
 
 ### Fixed
