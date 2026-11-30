@@ -7,6 +7,18 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+Fixes of the screen only: the readings, the actions, the lock and the Edge API are the same as in 1.2.1.
+
+### Fixed
+
+- The data screen fits the two colors of the SSD1306: the identifier, the overall state and their separator stay in
+  the 16 yellow rows at the top, and the readings start in the blue rows. The temperature line was split between both
+  colors (#20).
+- The screen shows the whole identifier of the container: it cut it at 13 characters (`ESP32-CTN-MPA1` showed as
+  `ESP32-CTN-MPA`). The overall state is shortened to `WARN` or `CRIT` only when both do not fit in the line (#21).
+- The luminosity is shown without its `lx` unit, which read as `1x` in the font of the screen; the label `LUX` gives
+  the unit (#21).
+
 ## [1.2.1] - 2026-11-28
 
 A fix of the license only: the firmware, the simulation and the Edge API are the same as in 1.2.0.

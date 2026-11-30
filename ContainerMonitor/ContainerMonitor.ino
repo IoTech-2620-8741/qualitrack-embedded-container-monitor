@@ -700,6 +700,7 @@ private:
     static constexpr uint8_t SCREEN_I2C_ADDRESS = 0x3C;
     static constexpr size_t LIGHT_AVERAGE_WINDOW = 10; // Light samples in the moving average (report 5.6).
     static constexpr size_t SCREEN_LINE_COUNT = 6, SCREEN_LINE_SIZE = 22; // 21 characters of 6 px, and the terminator.
+    static constexpr int SHORT_STATE_LENGTH = 4; // WARN, CRIT: the overall state beside a long identifier.
     static constexpr size_t TAG_SIZE = 32; // A UID of up to 10 bytes in hexadecimal with colons, and the terminator.
     static constexpr unsigned long ACCESS_MESSAGE_DURATION = 3000;    // Access result on the screen.
 
@@ -995,9 +996,19 @@ private:
         } else {
             const bool ventilation = actionOn[static_cast<int>(Action::Ventilation)];
             const bool cooling = actionOn[static_cast<int>(Action::Cooling)];
-            snprintf(screenLines[0], SCREEN_LINE_SIZE, "%-13.13s%8s", DEVICE_ID, Names::of(overall));
+            // The whole identifier, a space and the overall state, which is shortened to WARN or CRIT when both do not
+            // fit in the 21 characters of the line.
+            const char* overallName = Names::of(overall);
+            const int lineLength = static_cast<int>(SCREEN_LINE_SIZE - 1);
+            const int nameLength = static_cast<int>(strlen(overallName));
+            const int stateLength =
+                static_cast<int>(strlen(DEVICE_ID)) + 1 + nameLength <= lineLength ? nameLength : SHORT_STATE_LENGTH;
+            const int idLength = lineLength - 1 - stateLength;
+            snprintf(screenLines[0], SCREEN_LINE_SIZE, "%-*.*s %*.*s", idLength, idLength, DEVICE_ID, stateLength,
+                     stateLength, overallName);
+            // The label LUX gives the unit: "lx" after the digits reads as "1x" in the 5x8 font.
             static const char* const LABELS[] = {"TEMP", "HUM ", "LUX "};
-            static const char* const FORMATS[] = {"%5.1fC", "%5.1f%%", "%4.0flx"};
+            static const char* const FORMATS[] = {"%5.1fC", "%5.1f%%", "%5.0f"};
             for (size_t i = 0; i < METRIC_COUNT; i++) {
                 char value[10];
                 if (faulted[i] || std::isnan(values[i])) snprintf(value, sizeof(value), "%6s", "--");
