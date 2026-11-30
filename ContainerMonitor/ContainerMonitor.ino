@@ -1026,10 +1026,10 @@ private:
                 screen.setText(screenLines[line], x, static_cast<uint8_t>(8 + (line - 1) * 12));
             }
         } else { // Data lines, with separators under the header and above the action.
-            static constexpr uint8_t LINE_Y[] = {0, 13, 23, 33, 45, 55};
+            static constexpr uint8_t LINE_Y[] = {3, 17, 26, 35, 46, 55};
             for (size_t line = 0; line < SCREEN_LINE_COUNT; line++) screen.setText(screenLines[line], 0, LINE_Y[line]);
-            screen.drawHorizontalLine(0, 10, OledScreen::WIDTH);
-            screen.drawHorizontalLine(0, 42, OledScreen::WIDTH);
+            screen.drawHorizontalLine(0, 13, OledScreen::WIDTH);
+            screen.drawHorizontalLine(0, 44, OledScreen::WIDTH);
         }
         screen.handle(OledDisplay::UPDATE_DISPLAY_COMMAND);
     }
