@@ -7,6 +7,15 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [2.0.0] - 2026-12-01
+
+The version of the final delivery of QualiTrack. A major version by decision of the team: the firmware, the Wokwi
+simulation, the readings, the actions, the lock and the Edge API are the same as in 1.2.2.
+
+### Changed
+
+- Release: version 2.0.0 marks the final delivery of the Container Monitor; nothing changes since 1.2.2.
+
 ## [1.2.2] - 2026-11-30
 
 Fixes of the screen only: the readings, the actions, the lock and the Edge API are the same as in 1.2.1.
