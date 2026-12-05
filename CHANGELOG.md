@@ -9,7 +9,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 The node publishes its readings and actions to the MQTT broker of the Edge station, which needs the Edge Service with
 the broker (Edge ADR-0022), and posts them over HTTP as before when the broker does not take them. Add the four
-`MQTT_*` settings of `secrets.example.h` to the `secrets.h` of each node.
+`MQTT_*` settings of `secrets.example.h` to the `secrets.h` of each node, and set `MQTT_BROKER_HOST` only once the
+Edge is connected to its broker.
 
 ### Added
 
@@ -20,8 +21,9 @@ the broker (Edge ADR-0022), and posts them over HTTP as before when the broker d
   record is posted over HTTP; the node tries the broker again after 5 seconds, doubling the wait up to a minute. An
   acknowledged publish counts as contact with the Edge for the review pattern. The sign-in and the configuration stay
   on HTTP.
-- The `MQTT_BROKER_HOST`, `MQTT_BROKER_PORT`, `MQTT_USERNAME` and `MQTT_PASSWORD` settings; an empty host keeps the
-  node on HTTP only.
+- The `MQTT_BROKER_HOST`, `MQTT_BROKER_PORT`, `MQTT_USERNAME` and `MQTT_PASSWORD` settings. `MQTT_BROKER_HOST` is empty in
+  `secrets.example.h`, which keeps the node on HTTP only: set it only once `/api/v1/health` of the Edge shows
+  `mqtt.connected: true`, because before the Edge subscribes the broker discards the messages.
 - The README explains why the `MqttGatewayClient` of the framework 1.3.0 cannot be used (its `MQTTClient` gets the
   network client as its buffer size, and it connects without a user and a password), the topics and the message, and
   how to test the node in Wokwi for VS Code against a local Edge and broker.

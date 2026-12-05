@@ -219,8 +219,12 @@ key of the node, because MQTT 3.1.1 has no headers:
 The broker answers a publish once it holds the message, and keeps the messages for the Edge while the Edge restarts;
 that answer also counts as contact with the Edge for the review pattern of the LED. When the broker is unreachable, or
 does not take a record, the node posts that record over HTTP as before. The node tries the broker again 5 seconds
-after a failure, and doubles the wait up to a minute. The sign-in and the configuration stay on HTTP. An empty
-`MQTT_BROKER_HOST` sends every record over HTTP.
+after a failure, and doubles the wait up to a minute. The sign-in and the configuration stay on HTTP.
+
+`MQTT_BROKER_HOST` is empty in `secrets.example.h`, so the node posts every record over HTTP until it is set. Set it
+only once `GET /api/v1/health` of the Edge shows `"mqtt": {"enabled": true, "connected": true}`: the broker answers a
+publish to the node, not the Edge, so before the Edge has subscribed with `MQTT_ENABLED=true` the broker discards the
+messages, and the node does not post them over HTTP.
 
 ## Build with the Arduino IDE
 
@@ -343,7 +347,8 @@ Notes:
 
 Wokwi for VS Code and CLion runs the simulation on the computer, where its private gateway reaches the services of
 that computer at `host.wokwi.internal`. Start the Edge and its broker there (`docker compose up -d` in the Edge
-Service, with the accounts of the broker created as its README tells), register the node in the Edge, and create
+Service, with the accounts of the broker created as its README tells and `MQTT_ENABLED=true`), wait until
+`http://localhost:5000/api/v1/health` shows `"connected": true` under `mqtt`, register the node in the Edge, and create
 `ContainerMonitor/secrets.h` with:
 
 ```cpp
@@ -355,7 +360,7 @@ and the API key of the node and the `qualitrack-node` password. Build the firmwa
 serial monitor shows `Connected to the MQTT broker`, and in the Edge station
 
 ```bash
-docker compose exec mosquitto mosquitto_sub -u qualitrack-edge -P '<edge password>' -t 'qualitrack/#' -v
+docker compose exec mosquitto mosquitto_sub -u qualitrack-edge -P '<edge password>' -t 'qualitrack/nodes/+/telemetry' -v
 ```
 
 prints each reading and action. Never point the node at a public broker: the messages carry the API key of the node.
