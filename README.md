@@ -22,6 +22,7 @@ v1.3.0, and it runs on the ESP32 DevKit v1 and in the [Wokwi](https://wokwi.com)
 | MS11 | Open and close the container with the servo |
 | MS12 | Send the telemetry of the container to the Edge API |
 | MS13 | Send the actions executed by the container to the Edge API |
+| MQTT | Publish the readings and actions to the MQTT broker of the station, and post them over HTTP when the broker does not take them |
 | MS14 | Authenticate with the Edge API with its own identifier and API key |
 | MS15 | Read its environmental profile (thresholds, actuation rules and version) from the Edge API |
 | US71 | Let the operational staff check the data of the container on the device |
@@ -115,7 +116,7 @@ Environment Monitor:
 
 | File | Role |
 |------|------|
-| `ContainerMonitor.ino` | The node: pins, profile, the `ContainerReading` and `ActuationEvent` telemetry packages, the `ClimateSensor` and `OledScreen` that replace two classes of the framework, and the `ContainerMonitor` device |
+| `ContainerMonitor.ino` | The node: pins, profile, the `ContainerReading` and `ActuationEvent` telemetry packages, the `ClimateSensor`, `OledScreen` and `EdgeMqttGateway` that replace three classes of the framework, and the `ContainerMonitor` device |
 | `secrets.example.h` | Settings of the node, with the authorized tags; copy it as `secrets.h` (ignored by Git) with the real values |
 | `libraries.txt` | Libraries of the Wokwi project (the Arduino IDE ignores it) |
 | `../diagram.json`, `../wokwi.toml` | Circuit and configuration of the local simulation, in the root of the repository (see [Simulate locally](#simulate-locally)) |
@@ -184,6 +185,42 @@ Notes on the framework v1.3.0 (these classes keep the sources of v1.0.0). The fa
   its rules) is longer, so the node reads it with the `HTTPClient` of the ESP32 core and the same Bearer token.
 - On the ESP32 the `MODEST_LOG_*` macros go to the ESP-IDF log, which prints nothing at the default debug level, so
   the node writes its messages with `Serial`, as the examples of the framework do.
+- `MqttGatewayClient` cannot reach the broker of the station. Its constructor builds its `MQTTClient` (MQTT library
+  of 256dpi) as `mqttClient(networkClient)`, but that class only takes buffer sizes: the `Client` converts to `bool`
+  and then to the size, so the buffers have 0 bytes while the socket is not connected and no packet fits. It also
+  connects with `connect(clientId)`, and has no way to give a user and a password, which the broker requires. The
+  sketch has its own `EdgeMqttGateway`, a `GatewayClient` with a 1024-byte `MQTTClient` that connects as
+  `MQTT_USERNAME`.
+
+## Readings and actions through the MQTT broker
+
+The Edge station runs an Eclipse Mosquitto broker on port 1883 (Edge ADR-0022). The node connects to it with the
+`qualitrack-node` account (`MQTT_USERNAME`, `MQTT_PASSWORD`) and its `DEVICE_ID` as client id, and publishes each
+reading and action with QoS 1 to `qualitrack/nodes/{DEVICE_ID}/telemetry`. It also subscribes to
+`qualitrack/nodes/{DEVICE_ID}/commands`, which the Edge does not use yet; a command there is only logged.
+
+The message is the JSON the node posts to the Edge, plus `kind` (`container-readings` or `actuation-event`) and the API
+key of the node, because MQTT 3.1.1 has no headers:
+
+```json
+{
+  "kind": "actuation-event",
+  "api_key": "<api key of the node>",
+  "device_id": "CNT-001",
+  "action": "COOLING_ON",
+  "trigger_metric": "TEMPERATURE",
+  "trigger_state": "CRITICAL",
+  "result": "EXECUTED",
+  "occurred_at": "2026-11-13T15:00:00Z",
+  "profile_version": 3
+}
+```
+
+The broker answers a publish once it holds the message, and keeps the messages for the Edge while the Edge restarts;
+that answer also counts as contact with the Edge for the review pattern of the LED. When the broker is unreachable, or
+does not take a record, the node posts that record over HTTP as before. The node tries the broker again 5 seconds
+after a failure, and doubles the wait up to a minute. The sign-in and the configuration stay on HTTP. An empty
+`MQTT_BROKER_HOST` sends every record over HTTP.
 
 ## Build with the Arduino IDE
 
@@ -191,7 +228,8 @@ Notes on the framework v1.3.0 (these classes keep the sources of v1.0.0). The fa
    which also installs MQTT, and ArduinoJson 7, which reads the configuration of the Edge (the framework no longer
    brings it). The framework 1.3.0 compiles on the cores 3.x and 4.x; the node is checked on the core 3.3.
 2. Copy `ContainerMonitor/secrets.example.h` as `ContainerMonitor/secrets.h` and set the Wi-Fi network, the URL of
-   the Edge, the identifier of the node, its API key, the UIDs of the authorized tags, and `SERIAL_TAG_INPUT` to
+   the Edge, the identifier of the node, its API key, the address and the `qualitrack-node` password of the MQTT
+   broker, the UIDs of the authorized tags, and `SERIAL_TAG_INPUT` to
    `false`.
 3. Open `ContainerMonitor/ContainerMonitor.ino`, choose the board "ESP32 Dev Module" and upload it.
 
@@ -208,7 +246,8 @@ The same steps from a terminal:
    ```
 
 2. Copy `ContainerMonitor/secrets.example.h` as `ContainerMonitor/secrets.h` and set the Wi-Fi network, the URL of
-   the Edge, the identifier of the node, its API key, the UIDs of the authorized tags, and `SERIAL_TAG_INPUT` to
+   the Edge, the identifier of the node, its API key, the address and the `qualitrack-node` password of the MQTT
+   broker, the UIDs of the authorized tags, and `SERIAL_TAG_INPUT` to
    `false`.
 
 3. Compile (and add `--upload --port <port>` to flash the board). The output goes to `ContainerMonitor/build`, where
@@ -275,8 +314,8 @@ used on wokwi.com.
 
 Notes:
 
-- BLE does not work in the simulator, and MQTT and the Edge are reachable only if they have a public address, as in the
-  published project.
+- BLE does not work in the simulator. In the published project the Edge and its MQTT broker are reachable only if they
+  have a public address; locally, Wokwi reaches the computer at `host.wokwi.internal` (see below).
 - Build the firmware again, and restart the simulation, after every change in the sketch.
 - The compiled chip `wokwi/bh1750.chip.wasm` is versioned so that nobody needs the WASI toolchain just to simulate. To
   rebuild it after changing `bh1750.chip.c`, install [wasi-sdk](https://github.com/WebAssembly/wasi-sdk) and run it
@@ -300,6 +339,27 @@ Notes:
   `bh1750.chip.c` because they do not know the include paths of the ESP32 core or of the Wokwi API: the build is the
   reference.
 
+### Test the broker with a local Edge
+
+Wokwi for VS Code and CLion runs the simulation on the computer, where its private gateway reaches the services of
+that computer at `host.wokwi.internal`. Start the Edge and its broker there (`docker compose up -d` in the Edge
+Service, with the accounts of the broker created as its README tells), register the node in the Edge, and create
+`ContainerMonitor/secrets.h` with:
+
+```cpp
+static constexpr const char* EDGE_BASE_URL = "http://host.wokwi.internal:5000";
+static constexpr const char* MQTT_BROKER_HOST = "host.wokwi.internal";
+```
+
+and the API key of the node and the `qualitrack-node` password. Build the firmware and start the simulation: the
+serial monitor shows `Connected to the MQTT broker`, and in the Edge station
+
+```bash
+docker compose exec mosquitto mosquitto_sub -u qualitrack-edge -P '<edge password>' -t 'qualitrack/#' -v
+```
+
+prints each reading and action. Never point the node at a public broker: the messages carry the API key of the node.
+
 ## Contract with the Edge API
 
 The node talks to the QualiTrack Edge Service (`http://<local station>:5000`) over the local network with JSON over
@@ -310,8 +370,8 @@ in `X-API-Key`).
 | Endpoint | Use |
 |----------|-----|
 | `POST /api/v1/auth/sign-in` | Check the identifier and the API key of the node |
-| `POST /api/v1/monitoring/container-readings` | Send the temperature, humidity, luminosity and RFID tag measured at one moment |
-| `POST /api/v1/control/actuation-events` | Send an action the container executed (`VENTILATION_ON`, `VENTILATION_OFF`, `COOLING_ON`, `COOLING_OFF`, `SERVO_OPEN`, `SERVO_CLOSE`) |
+| `POST /api/v1/monitoring/container-readings` | Send the temperature, humidity, luminosity and RFID tag measured at one moment, when the MQTT broker does not take them |
+| `POST /api/v1/control/actuation-events` | Send an action the container executed (`VENTILATION_ON`, `VENTILATION_OFF`, `COOLING_ON`, `COOLING_OFF`, `SERVO_OPEN`, `SERVO_CLOSE`), when the MQTT broker does not take it |
 | `GET /api/v1/configurations/{deviceId}` | Read the thresholds, the actuation rules and the version of the environmental profile |
 
 Example of a reading and of an action:
